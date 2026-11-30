@@ -11,7 +11,7 @@ def foto():
     for nome in arquivos:
         if nome.lower().startswith('foto') and nome.lower().endswith(('.jpg','.jpeg','.png','.webp')):
             return send_file(nome, mimetype='image/jpeg')
-    return f"Foto nao encontrada. Arquivos na pasta: {arquivos}", 404
+    return "Foto nao encontrada", 404
 
 registros = []
 proximo_id = [1]
@@ -196,48 +196,40 @@ def index():
     function atualizarSerial(){{
         var u = document.getElementById('unidadeSelect').value;
         var s = document.getElementById('chromebookSelect');
-        if(u.includes('Unidade 1')){{
-            s.innerHTML = opcoesUnidade1;
-        }} else if(u.includes('Unidade 3')){{
-            s.innerHTML = opcoesUnidade3;
-        }} else if(u == ''){{
-            s.innerHTML = '<option value="">Primeiro selecione a Unidade</option>';
-        }} else {{
-            s.innerHTML = '<option value="">Nenhum serial cadastrado para esta unidade - Vazio</option>';
-        }}
+        if(u.includes('Unidade 1')){{ s.innerHTML = opcoesUnidade1; }}
+        else if(u.includes('Unidade 3')){{ s.innerHTML = opcoesUnidade3; }}
+        else if(u == ''){{ s.innerHTML = '<option value="">Primeiro selecione a Unidade</option>'; }}
+        else {{ s.innerHTML = '<option value="">Nenhum serial cadastrado para esta unidade - Vazio</option>'; }}
     }}
     function mostrarMediado(){{
         var t = document.getElementById('tipoSelect').value;
         var div = document.getElementById('mediadoDiv');
         var inp = document.getElementById('mediadoInput');
         var nome = document.getElementById('nomeInput');
-        if(t == 'Mediador'){{
-            div.style.display = 'block';
-            inp.required = true;
-            nome.placeholder = 'Nome do mediador - Ex: João';
-        }} else if(t == 'Professor'){{
-            div.style.display = 'none';
-            inp.required = false;
-            inp.value = '';
-            nome.placeholder = 'Nome do professor';
-        }} else {{
-            div.style.display = 'none';
-            inp.required = false;
-            inp.value = '';
-            nome.placeholder = 'Nome do aluno';
-        }}
+        if(t == 'Mediador'){{ div.style.display = 'block'; inp.required = true; nome.placeholder = 'Nome do mediador - Ex: João'; }}
+        else if(t == 'Professor'){{ div.style.display = 'none'; inp.required = false; inp.value = ''; nome.placeholder = 'Nome do professor'; }}
+        else {{ div.style.display = 'none'; inp.required = false; inp.value = ''; nome.placeholder = 'Nome do aluno'; }}
     }}
     function pintarSelect(){{
         var s = document.getElementById('selectStatus');
         if(s.value == 'Em uso'){{ s.style.background='red'; s.style.color='white'; }}
         if(s.value == 'Manutenção'){{ s.style.background='yellow'; s.style.color='black'; }}
     }}
+    function trocarStatus(id, valor){{
+        var f = document.createElement('form');
+        f.method = 'POST';
+        f.action = '/mudar_status/' + id;
+        var i = document.createElement('input');
+        i.type = 'hidden'; i.name = 'novo_status'; i.value = valor;
+        f.appendChild(i);
+        document.body.appendChild(f);
+        f.submit();
+    }}
     </script>
     <div class="tabela-wrap">
     <table>
-    <tr><th>ID</th><th>Unidade</th><th>Tipo</th><th>Nome</th><th>Turma</th><th>Chromebook / Serial</th><th>Status</th><th>Hora</th><th>Acao</th></tr>
+    <tr><th>ID</th><th>Unidade</th><th>Tipo</th><th>Nome</th><th>Turma</th><th>Chromebook / Serial</th><th>Status</th><th>Hora</th></tr>
     """
-    # Só mostra quem ainda está com o Chromebook - Entregue / Devolvido some sozinho
     visiveis = [r for r in registros if r['status'] not in ('Entregue','Devolvido')]
     for r in visiveis:
         estilo = cor_status(r['status'])
@@ -250,20 +242,14 @@ def index():
         <td>{r['turma']}</td>
         <td>{r['chromebook']}</td>
         <td>
-          <form action="/mudar_status/{r['id']}" method="post" style="display:inline">
-            <select name="novo_status" onchange="this.form.submit()" style="width:auto; display:inline-block; padding:5px; font-weight:bold; border-radius:20px; {estilo}">
+            <select onchange="trocarStatus({r['id']}, this.value)" style="width:auto; display:inline-block; padding:7px 12px; font-weight:bold; border-radius:20px; border:none; cursor:pointer; {estilo}">
               <option value="Em uso" {"selected" if r['status']=="Em uso" else ""} style="background:red; color:white;">Em uso</option>
               <option value="Manutenção" {"selected" if r['status']=="Manutenção" else ""} style="background:yellow; color:black;">Manutenção</option>
               <option value="Não entregou no dia" {"selected" if r['status']=="Não entregou no dia" else ""} style="background:purple; color:white;">Não entregou no dia</option>
               <option value="Entregue" style="background:green; color:white;">Entregue</option>
             </select>
-          </form>
         </td>
         <td>{r.get('hora','--')}</td>
-        <td>
-          <form action="/entregue/{r['id']}" method="post" style="display:inline"><button style="background:green;color:white; font-weight:bold;">Entregue ✅</button></form>
-          <form action="/excluir/{r['id']}" method="post" style="display:inline"><button style="background:red;color:white">Excluir</button></form>
-        </td>
         </tr>
         """
     html += "</table></div></div>"
@@ -286,20 +272,15 @@ def cadastrar():
 
 @app.route("/mudar_status/<int:id>", methods=["POST"])
 def mudar_status(id):
-    novo = request.form.get('novo_status')
-    for r in registros:
-        if r['id'] == id:
-            r['status'] = novo
-            # Se marcou Entregue, já remove da lista na hora
-            if novo in ('Entregue','Devolvido'):
-                registros.remove(r)
-            break
-    return redirect(url_for('index'))
-
-@app.route("/entregue/<int:id>", methods=["POST"])
-def entregue(id):
     global registros
-    registros = [r for r in registros if r['id'] != id]
+    novo = request.form.get('novo_status')
+    if novo in ('Entregue','Devolvido'):
+        registros = [r for r in registros if r['id'] != id]
+    else:
+        for r in registros:
+            if r['id'] == id:
+                r['status'] = novo
+                break
     return redirect(url_for('index'))
 
 @app.route("/excluir/<int:id>", methods=["POST"])
@@ -308,42 +289,17 @@ def excluir(id):
     registros = [r for r in registros if r['id'] != id]
     return redirect(url_for('index'))
 
+@app.route("/entregue/<int:id>", methods=["POST"])
+def entregue(id):
+    global registros
+    registros = [r for r in registros if r['id'] != id]
+    return redirect(url_for('index'))
+
 @app.route('/inventario')
 def inventario():
     dados = SERIAL_UNIDADE_1 + SERIAL_UNIDADE_3
     linhas = "".join([f"<tr><td>{a}</td><td>{b}</td><td>{c}</td></tr>" for a,b,c in dados])
-    return f"""
-    <html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'>
-    <title>Inventário - Euclides Play</title>
-    <style>body{{font-family:Arial;background:#0f0f0f;color:#fff;padding:20px}} .box{{background:#1a1a1a;padding:20px;border-radius:12px;max-width:1000px;margin:auto}} input{{width:100%;padding:12px;border-radius:8px;border:1px solid #333;background:#222;color:#fff}} table{{width:100%;border-collapse:collapse;margin-top:10px}} th,td{{padding:10px;border-bottom:1px solid #333;text-align:left}} th{{background:#e11d48}} a{{color:#fff}}</style></head>
-    <body><div class='box'><a href='/'>← Voltar</a><h1>Inventário - Notebooks</h1><p>Unidade 1: 59 | Unidade 3: 25 | Total: <b id='total'>84</b></p><input id='busca' placeholder='Buscar por patrimônio, serial, marca...'><div style='overflow-x:auto'><table><thead><tr><th>Patrimônio</th><th>Marca</th><th>Serial</th></tr></thead><tbody id='tabela'>{linhas}</tbody></table></div></div>
-    <script>const b=document.getElementById('busca'); b.addEventListener('input',()=>{{const q=b.value.toLowerCase(); let n=0; document.querySelectorAll('#tabela tr').forEach(r=>{{const ok=r.innerText.toLowerCase().includes(q); r.style.display=ok?'':'none'; if(ok)n++;}}); document.getElementById('total').textContent=n;}});</script>
-    </body></html>
-    """
-
-@app.route('/unidade1')
-def unidade1():
-    linhas = "".join([f"<tr><td>{a}</td><td>{b}</td><td>{c}</td></tr>" for a,b,c in SERIAL_UNIDADE_1])
-    return f"""
-    <html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'>
-    <title>Unidade 1</title>
-    <style>body{{font-family:Arial;background:#0f0f0f;color:#fff;padding:20px}} .box{{background:#1a1a1a;padding:20px;border-radius:12px;max-width:1000px;margin:auto}} input{{width:100%;padding:12px;border-radius:8px;border:1px solid #333;background:#222;color:#fff}} table{{width:100%;border-collapse:collapse;margin-top:10px}} th,td{{padding:10px;border-bottom:1px solid #333;text-align:left}} th{{background:#e11d48}} a{{color:#fff}}</style></head>
-    <body><div class='box'><a href='/'>← Voltar</a><h1>UNIDADE 1 - SERIAL DE TODOS OS CHROMES</h1><p>Total: <b id='total'>59</b></p><input id='busca' placeholder='Buscar...'><div style='overflow-x:auto'><table><thead><tr><th>Patrimônio</th><th>Marca</th><th>Serial</th></tr></thead><tbody id='tabela'>{linhas}</tbody></table></div></div>
-    <script>const b=document.getElementById('busca'); b.addEventListener('input',()=>{{const q=b.value.toLowerCase(); let n=0; document.querySelectorAll('#tabela tr').forEach(r=>{{const ok=r.innerText.toLowerCase().includes(q); r.style.display=ok?'':'none'; if(ok)n++;}}); document.getElementById('total').textContent=n;}});</script>
-    </body></html>
-    """
-
-@app.route('/unidade3')
-def unidade3():
-    linhas = "".join([f"<tr><td>{a}</td><td>{b}</td><td>{c}</td></tr>" for a,b,c in SERIAL_UNIDADE_3])
-    return f"""
-    <html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'>
-    <title>Unidade 3</title>
-    <style>body{{font-family:Arial;background:#0f0f0f;color:#fff;padding:20px}} .box{{background:#1a1a1a;padding:20px;border-radius:12px;max-width:1000px;margin:auto}} input{{width:100%;padding:12px;border-radius:8px;border:1px solid #333;background:#222;color:#fff}} table{{width:100%;border-collapse:collapse;margin-top:10px}} th,td{{padding:10px;border-bottom:1px solid #333;text-align:left}} th{{background:#2563eb}} a{{color:#fff}}</style></head>
-    <body><div class='box'><a href='/'>← Voltar</a><h1>UNIDADE 3 - SERIAL DE TODOS OS CHROMES</h1><p>Total: <b id='total'>25</b></p><input id='busca' placeholder='Buscar...'><div style='overflow-x:auto'><table><thead><tr><th>Patrimônio</th><th>Marca</th><th>Serial</th></tr></thead><tbody id='tabela'>{linhas}</tbody></table></div></div>
-    <script>const b=document.getElementById('busca'); b.addEventListener('input',()=>{{const q=b.value.toLowerCase(); let n=0; document.querySelectorAll('#tabela tr').forEach(r=>{{const ok=r.innerText.toLowerCase().includes(q); r.style.display=ok?'':'none'; if(ok)n++;}}); document.getElementById('total').textContent=n;}});</script>
-    </body></html>
-    """
+    return f"<html><body style='font-family:Arial;background:#111;color:#fff;padding:20px'><a href='/' style='color:#fff'>← Voltar</a><h1>Inventário - {len(dados)} Notebooks</h1><input id='busca' placeholder='Buscar...' style='width:100%;padding:12px'><table id='tabela' style='width:100%;color:#fff'>{linhas}</table><script>const b=document.getElementById('busca');b.addEventListener('input',()=>{{const q=b.value.toLowerCase();document.querySelectorAll('#tabela tr').forEach(r=>{{r.style.display=r.innerText.toLowerCase().includes(q)?'':'none'}})}});</script></body></html>"
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=10000)
