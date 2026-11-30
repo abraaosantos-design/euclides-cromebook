@@ -177,7 +177,9 @@ def index():
         </select>
         <input name="nome" id="nomeInput" placeholder="Nome do aluno / professor / mediador" required>
         <div id="mediadoDiv" style="display:none;">
-            <input name="mediado" id="mediadoInput" placeholder="Nome do aluno mediado - Ex: Bernardo">
+            <input name="mediado1" id="mediado1Input" placeholder="Aluno mediado 1 - Ex: Bernardo">
+            <input name="mediado2" id="mediado2Input" placeholder="Aluno mediado 2 (se tiver)">
+            <input name="mediado3" id="mediado3Input" placeholder="Aluno mediado 3 (se tiver)">
         </div>
         <input name="turma" placeholder="Turma ex: 901 (se for aluno)" >
         <label style="font-size:12px; font-weight:bold; color:white;">N do Chromebook / Serial - Clique para abrir a aba:</label>
@@ -204,11 +206,23 @@ def index():
     function mostrarMediado(){{
         var t = document.getElementById('tipoSelect').value;
         var div = document.getElementById('mediadoDiv');
-        var inp = document.getElementById('mediadoInput');
+        var inp1 = document.getElementById('mediado1Input');
+        var inp2 = document.getElementById('mediado2Input');
+        var inp3 = document.getElementById('mediado3Input');
         var nome = document.getElementById('nomeInput');
-        if(t == 'Mediador'){{ div.style.display = 'block'; inp.required = true; nome.placeholder = 'Nome do mediador - Ex: João'; }}
-        else if(t == 'Professor'){{ div.style.display = 'none'; inp.required = false; inp.value = ''; nome.placeholder = 'Nome do professor'; }}
-        else {{ div.style.display = 'none'; inp.required = false; inp.value = ''; nome.placeholder = 'Nome do aluno'; }}
+        if(t == 'Mediador'){{
+            div.style.display = 'block';
+            inp1.required = true;
+            nome.placeholder = 'Nome do mediador - Ex: Alessandra';
+        }} else if(t == 'Professor'){{
+            div.style.display = 'none';
+            inp1.required = false; inp1.value=''; inp2.value=''; inp3.value='';
+            nome.placeholder = 'Nome do professor';
+        }} else {{
+            div.style.display = 'none';
+            inp1.required = false; inp1.value=''; inp2.value=''; inp3.value='';
+            nome.placeholder = 'Nome do aluno';
+        }}
     }}
     function pintarSelect(){{
         var s = document.getElementById('selectStatus');
@@ -260,10 +274,17 @@ def cadastrar():
     hora_brasilia = datetime.now(ZoneInfo("America/Sao_Paulo")).strftime("%H:%M - %d/%m")
     tipo = request.form.get('tipo','Aluno')
     nome = request.form.get('nome','')
-    mediado = request.form.get('mediado','').strip()
     turma = request.form.get('turma','') or '-'
-    if tipo == 'Mediador' and mediado:
-        nome_exibir = f"{nome} - mediador de {mediado}"
+    if tipo == 'Mediador':
+        alunos = []
+        for k in ['mediado1','mediado2','mediado3']:
+            v = request.form.get(k,'').strip()
+            if v:
+                alunos.append(v)
+        if alunos:
+            nome_exibir = f"{nome} - mediador de {', '.join(alunos)}"
+        else:
+            nome_exibir = nome
     else:
         nome_exibir = nome
     registros.append({"id": proximo_id[0],"unidade": request.form['unidade'],"tipo": tipo,"nome": nome_exibir,"turma": turma,"chromebook": request.form['chromebook'],"status": request.form['status'],"hora": hora_brasilia})
