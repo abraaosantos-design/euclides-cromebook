@@ -177,15 +177,26 @@ def index():
         </select>
         <input name="nome" id="nomeInput" placeholder="Nome do aluno / professor / mediador" required>
         <div id="mediadoDiv" style="display:none;">
+            <label style="font-size:12px; font-weight:bold; color:white;">Alunos mediados (até 3):</label>
             <input name="mediado1" id="mediado1Input" placeholder="Aluno mediado 1 - Ex: Bernardo">
             <input name="mediado2" id="mediado2Input" placeholder="Aluno mediado 2 (se tiver)">
             <input name="mediado3" id="mediado3Input" placeholder="Aluno mediado 3 (se tiver)">
         </div>
         <input name="turma" placeholder="Turma ex: 901 (se for aluno)" >
-        <label style="font-size:12px; font-weight:bold; color:white;">N do Chromebook / Serial - Clique para abrir a aba:</label>
+        <label style="font-size:12px; font-weight:bold; color:white;">Chromebook 1 / Serial - Clique para abrir a aba:</label>
         <select name="chromebook" id="chromebookSelect" required>
             <option value="">Primeiro selecione a Unidade</option>
         </select>
+        <div id="crome2Div" style="display:none;">
+            <label style="font-size:12px; font-weight:bold; color:white;">Chromebook 2 / Serial (2º aluno):</label>
+            <select name="chromebook2" id="chromebook2Select">
+                <option value="">Se tiver 2º aluno, escolha o 2º Serial</option>
+            </select>
+            <label style="font-size:12px; font-weight:bold; color:white;">Chromebook 3 / Serial (3º aluno):</label>
+            <select name="chromebook3" id="chromebook3Select">
+                <option value="">Se tiver 3º aluno, escolha o 3º Serial</option>
+            </select>
+        </div>
         <select name="status" id="selectStatus" onchange="pintarSelect()" style="background:red; color:white; font-weight:bold;">
             <option style="background:red; color:white;">Em uso</option>
             <option style="background:yellow; color:black;">Manutenção</option>
@@ -198,28 +209,36 @@ def index():
     function atualizarSerial(){{
         var u = document.getElementById('unidadeSelect').value;
         var s = document.getElementById('chromebookSelect');
-        if(u.includes('Unidade 1')){{ s.innerHTML = opcoesUnidade1; }}
-        else if(u.includes('Unidade 3')){{ s.innerHTML = opcoesUnidade3; }}
-        else if(u == ''){{ s.innerHTML = '<option value="">Primeiro selecione a Unidade</option>'; }}
-        else {{ s.innerHTML = '<option value="">Nenhum serial cadastrado para esta unidade - Vazio</option>'; }}
+        var s2 = document.getElementById('chromebook2Select');
+        var s3 = document.getElementById('chromebook3Select');
+        var op2 = `<option value="">Se tiver 2º aluno, escolha o 2º Serial</option>`;
+        var op3 = `<option value="">Se tiver 3º aluno, escolha o 3º Serial</option>`;
+        if(u.includes('Unidade 1')){{ s.innerHTML = opcoesUnidade1; s2.innerHTML = op2 + opcoesUnidade1; s3.innerHTML = op3 + opcoesUnidade1; }}
+        else if(u.includes('Unidade 3')){{ s.innerHTML = opcoesUnidade3; s2.innerHTML = op2 + opcoesUnidade3; s3.innerHTML = op3 + opcoesUnidade3; }}
+        else if(u == ''){{ s.innerHTML = '<option value="">Primeiro selecione a Unidade</option>'; s2.innerHTML = op2; s3.innerHTML = op3; }}
+        else {{ s.innerHTML = '<option value="">Nenhum serial cadastrado para esta unidade - Vazio</option>'; s2.innerHTML = op2; s3.innerHTML = op3; }}
     }}
     function mostrarMediado(){{
         var t = document.getElementById('tipoSelect').value;
         var div = document.getElementById('mediadoDiv');
+        var div2 = document.getElementById('crome2Div');
         var inp1 = document.getElementById('mediado1Input');
         var inp2 = document.getElementById('mediado2Input');
         var inp3 = document.getElementById('mediado3Input');
         var nome = document.getElementById('nomeInput');
         if(t == 'Mediador'){{
             div.style.display = 'block';
+            div2.style.display = 'block';
             inp1.required = true;
             nome.placeholder = 'Nome do mediador - Ex: Alessandra';
         }} else if(t == 'Professor'){{
             div.style.display = 'none';
+            div2.style.display = 'none';
             inp1.required = false; inp1.value=''; inp2.value=''; inp3.value='';
             nome.placeholder = 'Nome do professor';
         }} else {{
             div.style.display = 'none';
+            div2.style.display = 'none';
             inp1.required = false; inp1.value=''; inp2.value=''; inp3.value='';
             nome.placeholder = 'Nome do aluno';
         }}
@@ -254,7 +273,7 @@ def index():
         <td><span class="badge-tipo">{r.get('tipo','Aluno')}</span></td>
         <td>{r['nome']}</td>
         <td>{r['turma']}</td>
-        <td>{r['chromebook']}</td>
+        <td style="white-space:normal; text-align:left;">{r['chromebook']}</td>
         <td>
             <select onchange="trocarStatus({r['id']}, this.value)" style="width:auto; display:inline-block; padding:7px 12px; font-weight:bold; border-radius:20px; border:none; cursor:pointer; {estilo}">
               <option value="Em uso" {"selected" if r['status']=="Em uso" else ""} style="background:red; color:white;">Em uso</option>
@@ -285,9 +304,17 @@ def cadastrar():
             nome_exibir = f"{nome} - mediador de {', '.join(alunos)}"
         else:
             nome_exibir = nome
+        # Junta os seriais - 1, 2 ou 3 chromes
+        seriais = []
+        for k in ['chromebook','chromebook2','chromebook3']:
+            v = request.form.get(k,'').strip()
+            if v and 'selecione' not in v.lower() and 'escolha' not in v.lower() and 'vazio' not in v.lower():
+                seriais.append(v)
+        chrome_exibir = "<br>".join(seriais) if seriais else request.form.get('chromebook','')
     else:
         nome_exibir = nome
-    registros.append({"id": proximo_id[0],"unidade": request.form['unidade'],"tipo": tipo,"nome": nome_exibir,"turma": turma,"chromebook": request.form['chromebook'],"status": request.form['status'],"hora": hora_brasilia})
+        chrome_exibir = request.form.get('chromebook','')
+    registros.append({"id": proximo_id[0],"unidade": request.form['unidade'],"tipo": tipo,"nome": nome_exibir,"turma": turma,"chromebook": chrome_exibir,"status": request.form['status'],"hora": hora_brasilia})
     proximo_id[0] += 1
     return redirect(url_for('index'))
 
