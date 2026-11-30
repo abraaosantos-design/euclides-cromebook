@@ -146,6 +146,16 @@ def index():
     th,td{{padding:6px; border-bottom:1px solid #ddd; text-align:center; white-space:nowrap}}
     .badge{{padding:5px 10px; border-radius:20px; font-weight:bold; font-size:12px; white-space:nowrap}}
     .badge-tipo{{padding:4px 8px; border-radius:12px; font-size:11px; font-weight:bold; background:#eee;}}
+    @media (min-width: 900px){{
+      .box{{max-width:100%; padding:0 15px 20px 15px}}
+      .topo-marrom img{{max-width:900px; width:95%}}
+      form{{max-width:98%; margin:0 auto; padding:8px 0 0 0 !important}}
+      .tabela-wrap{{margin:15px auto 0 auto !important; width:98% !important}}
+      .tabela-wrap table{{width:100%; min-width:0; font-size:15px}}
+      th,td{{padding:12px 8px; white-space:normal}}
+      input,select{{font-size:16px; padding:12px 14px}}
+      button{{font-size:15px}}
+    }}
     </style>
     <div class="box">
     <div class="topo-marrom">
@@ -257,7 +267,6 @@ def cadastrar():
     nome = request.form.get('nome','')
     mediado = request.form.get('mediado','').strip()
     turma = request.form.get('turma','') or '-'
-    # Se for mediador, junta os dois nomes igual você pediu
     if tipo == 'Mediador' and mediado:
         nome_exibir = f"{nome} - mediador de {mediado}"
     else:
