@@ -13,11 +13,6 @@ def foto():
             return send_file(nome, mimetype='image/jpeg')
     return f"Foto nao encontrada. Arquivos na pasta: {arquivos}", 404
 
-@app.route('/teste-foto')
-def teste_foto():
-    arquivos = os.listdir('.')
-    return f"Arquivos que o Render esta vendo: {arquivos}"
-
 registros = []
 proximo_id = [1]
 
@@ -25,6 +20,8 @@ def cor_status(status):
     if status == "Em uso":
         return "background:red; color:white;"
     if status == "Devolvido":
+        return "background:green; color:white;"
+    if status == "Entregue":
         return "background:green; color:white;"
     if status == "Manutenção":
         return "background:yellow; color:black;"
@@ -189,7 +186,6 @@ def index():
         </select>
         <select name="status" id="selectStatus" onchange="pintarSelect()" style="background:red; color:white; font-weight:bold;">
             <option style="background:red; color:white;">Em uso</option>
-            <option style="background:green; color:white;">Devolvido</option>
             <option style="background:yellow; color:black;">Manutenção</option>
         </select>
         <button style="background:#00aaff;color:white; width:100%; padding:10px; font-weight:bold; font-size:16px; margin-top:5px;">Cadastrar</button>
@@ -234,7 +230,6 @@ def index():
     function pintarSelect(){{
         var s = document.getElementById('selectStatus');
         if(s.value == 'Em uso'){{ s.style.background='red'; s.style.color='white'; }}
-        if(s.value == 'Devolvido'){{ s.style.background='green'; s.style.color='white'; }}
         if(s.value == 'Manutenção'){{ s.style.background='yellow'; s.style.color='black'; }}
     }}
     </script>
@@ -242,7 +237,9 @@ def index():
     <table>
     <tr><th>ID</th><th>Unidade</th><th>Tipo</th><th>Nome</th><th>Turma</th><th>Chromebook / Serial</th><th>Status</th><th>Hora</th><th>Acao</th></tr>
     """
-    for r in registros:
+    # Só mostra quem ainda está com o Chromebook - Entregue / Devolvido some sozinho
+    visiveis = [r for r in registros if r['status'] not in ('Entregue','Devolvido')]
+    for r in visiveis:
         estilo = cor_status(r['status'])
         html += f"""
         <tr>
@@ -252,9 +249,21 @@ def index():
         <td>{r['nome']}</td>
         <td>{r['turma']}</td>
         <td>{r['chromebook']}</td>
-        <td><span class="badge" style="{estilo}">{r['status']}</span></td>
+        <td>
+          <form action="/mudar_status/{r['id']}" method="post" style="display:inline">
+            <select name="novo_status" onchange="this.form.submit()" style="width:auto; display:inline-block; padding:5px; font-weight:bold; border-radius:20px; {estilo}">
+              <option value="Em uso" {"selected" if r['status']=="Em uso" else ""} style="background:red; color:white;">Em uso</option>
+              <option value="Manutenção" {"selected" if r['status']=="Manutenção" else ""} style="background:yellow; color:black;">Manutenção</option>
+              <option value="Não entregou no dia" {"selected" if r['status']=="Não entregou no dia" else ""} style="background:purple; color:white;">Não entregou no dia</option>
+              <option value="Entregue" style="background:green; color:white;">Entregue</option>
+            </select>
+          </form>
+        </td>
         <td>{r.get('hora','--')}</td>
-        <td><form action="/excluir/{r['id']}" method="post" style="display:inline"><button style="background:red;color:white">Excluir</button></form></td>
+        <td>
+          <form action="/entregue/{r['id']}" method="post" style="display:inline"><button style="background:green;color:white; font-weight:bold;">Entregue ✅</button></form>
+          <form action="/excluir/{r['id']}" method="post" style="display:inline"><button style="background:red;color:white">Excluir</button></form>
+        </td>
         </tr>
         """
     html += "</table></div></div>"
@@ -273,6 +282,24 @@ def cadastrar():
         nome_exibir = nome
     registros.append({"id": proximo_id[0],"unidade": request.form['unidade'],"tipo": tipo,"nome": nome_exibir,"turma": turma,"chromebook": request.form['chromebook'],"status": request.form['status'],"hora": hora_brasilia})
     proximo_id[0] += 1
+    return redirect(url_for('index'))
+
+@app.route("/mudar_status/<int:id>", methods=["POST"])
+def mudar_status(id):
+    novo = request.form.get('novo_status')
+    for r in registros:
+        if r['id'] == id:
+            r['status'] = novo
+            # Se marcou Entregue, já remove da lista na hora
+            if novo in ('Entregue','Devolvido'):
+                registros.remove(r)
+            break
+    return redirect(url_for('index'))
+
+@app.route("/entregue/<int:id>", methods=["POST"])
+def entregue(id):
+    global registros
+    registros = [r for r in registros if r['id'] != id]
     return redirect(url_for('index'))
 
 @app.route("/excluir/<int:id>", methods=["POST"])
