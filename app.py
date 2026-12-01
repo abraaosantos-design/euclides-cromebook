@@ -113,6 +113,25 @@ SERIAL_UNIDADE_3 = [
 # UNIDADE 4 - 35 CHROMES - SEM SERIAL - 04.12.0001 ATÉ 04.12.0035
 SERIAL_UNIDADE_4 = [(f"04.12.{i:04d}", "Sem serial", "Sem serial") for i in range(1, 36)]
 
+# OUTRAS UNIDADES - POR ENQUANTO VAZIAS, QUANDO VOCÊ MANDAR OS NUMEROS É SÓ COLOCAR AQUI
+SERIAL_UNIDADE_2 = []
+SERIAL_UNIDADE_5 = []
+SERIAL_UNIDADE_6 = []
+SERIAL_UNIDADE_7 = []
+
+def totais_inventario():
+    lista = [
+        ("Unidade 1 - Colégio", SERIAL_UNIDADE_1),
+        ("Unidade 2 - Creche Vila da Penha", SERIAL_UNIDADE_2),
+        ("Unidade 3 - Vila da Penha", SERIAL_UNIDADE_3),
+        ("Unidade 4 - Cachambi", SERIAL_UNIDADE_4),
+        ("Unidade 5 - Vila Isabel", SERIAL_UNIDADE_5),
+        ("Unidade 6 - Valqueire", SERIAL_UNIDADE_6),
+        ("Unidade 7 - Valqueire", SERIAL_UNIDADE_7),
+    ]
+    total = sum([len(x[1]) for x in lista])
+    return lista, total
+
 @app.route("/")
 def index():
     agora = hora_brasil()
@@ -123,6 +142,7 @@ def index():
     opcoes1 = "".join([f"<option value='{a} - {c}'>{a} - {c} - {b}</option>" for a,b,c in SERIAL_UNIDADE_1])
     opcoes3 = "".join([f"<option value='{a} - {c}'>{a} - {c} - {b}</option>" for a,b,c in SERIAL_UNIDADE_3])
     opcoes4 = "".join([f"<option value='{a}'>{a}</option>" for a,b,c in SERIAL_UNIDADE_4])
+    _, total_inventario = totais_inventario()
     html = f"""
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
     <style>
@@ -141,10 +161,16 @@ def index():
     .botoes{{display:flex; gap:8px; margin-top:8px}}
     .botoes form{{flex:1}}
     .botoes button{{width:100%; font-weight:bold; font-size:14px}}
+    .abas{{display:flex; gap:8px; padding:10px 12px 0 12px}}
+    .abas a{{flex:1; text-align:center; padding:12px; border-radius:8px; font-weight:bold; text-decoration:none; font-size:15px}}
     </style>
     <div class="box">
     <div class="topo-marrom"><img src="https://raw.githubusercontent.com/abraaosantos-design/euclides-cromebook/main/foto.jpg"></div>
     <p style="color:white; text-align:center; font-weight:bold; margin:0;">Agora em Brasília: {agora.strftime('%d/%m - %H:%M')}</p>
+    <div class="abas">
+      <a href="/" style="background:white; color:#5C2E12;">📋 Empréstimo</a>
+      <a href="/inventario" style="background:#00aaff; color:white;">📦 Inventário Total: {total_inventario}</a>
+    </div>
     <form action="/cadastrar" method="post" style="padding:8px 12px 0 12px;">
         <select name="unidade" id="unidadeSelect" onchange="atualizarSerial()" required>
             <option value="">Selecione a Unidade</option>
@@ -226,6 +252,41 @@ def index():
         </div>
         """
     html += "</div></div>"
+    return render_template_string(html)
+
+@app.route("/inventario")
+def inventario():
+    lista, total = totais_inventario()
+    html = f"""
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+    <style>
+    *{{box-sizing:border-box}} body{{font-family:Arial; background:#5C2E12; margin:0; padding:0}}
+    .box{{max-width:700px; margin:0 auto; padding:0 0 20px 0}}
+    .topo{{text-align:center; padding:14px 0 8px 0}} .topo img{{width:88%; max-width:560px; background:white; border-radius:12px; padding:12px}}
+    .abas{{display:flex; gap:8px; padding:10px 12px 0 12px}} .abas a{{flex:1; text-align:center; padding:12px; border-radius:8px; font-weight:bold; text-decoration:none; font-size:15px}}
+    .card{{background:white; border-radius:10px; padding:12px; margin:10px 12px 0 12px}}
+    .total-geral{{background:#00aaff; color:white; text-align:center; font-size:22px; font-weight:bold; padding:16px; border-radius:10px; margin:10px 12px 0 12px}}
+    .linha{{font-size:14px; padding:6px 0; border-bottom:1px solid #eee; word-break:break-word}}
+    </style>
+    <div class="box">
+    <div class="topo"><img src="https://raw.githubusercontent.com/abraaosantos-design/euclides-cromebook/main/foto.jpg"></div>
+    <div class="abas">
+      <a href="/" style="background:white; color:#5C2E12;">📋 Empréstimo</a>
+      <a href="/inventario" style="background:#00aaff; color:white;">📦 Inventário</a>
+    </div>
+    <div class="total-geral">📦 TOTAL GERAL: {total} Chromebooks<br><span style="font-size:14px;">nas 7 Unidades</span></div>
+    """
+    for nome_unidade, itens in lista:
+        html += f"""<div class="card"><div style="font-size:18px; font-weight:bold;">{nome_unidade} — <span style="color:#00aaff;">{len(itens)} chromebooks</span></div>"""
+        if len(itens) == 0:
+            html += f"""<div class="linha" style="color:#999;">Nenhum chromebook cadastrado ainda</div>"""
+        for codigo, marca, serial in itens:
+            if serial == "Sem serial":
+                html += f"""<div class="linha">💻 {codigo}</div>"""
+            else:
+                html += f"""<div class="linha">💻 {codigo} — {marca} — Serial: {serial}</div>"""
+        html += "</div>"
+    html += "</div>"
     return render_template_string(html)
 
 @app.route("/cadastrar", methods=["POST"])
