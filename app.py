@@ -1,5 +1,5 @@
 from flask import Flask, request, redirect, url_for, render_template_string, send_file
-from datetime import datetime
+from datetime import datetime, timezone, timedelta
 import os
 
 app = Flask(__name__)
@@ -112,9 +112,11 @@ SERIAL_UNIDADE_3 = [
 
 @app.route("/")
 def index():
-    hora_atual = datetime.now().hour
+    # CORRIGIDO: Hora de Brasília, não hora do servidor (UTC)
+    hora_brasil = datetime.now(timezone.utc) - timedelta(hours=3)
+    hora_atual = hora_brasil.hour
     for r in registros:
-        if r['status'] == 'Em uso' and hora_atual >= 17:
+        if r['status'] == 'Em uso' and hora_atual >= 18:
             r['status'] = 'Não entregou no dia'
     opcoes1 = "".join([f"<option value='{a} - {c}'>{a} - {c} - {b}</option>" for a,b,c in SERIAL_UNIDADE_1])
     opcoes3 = "".join([f"<option value='{a} - {c}'>{a} - {c} - {b}</option>" for a,b,c in SERIAL_UNIDADE_3])
