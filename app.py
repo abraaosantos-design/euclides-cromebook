@@ -113,7 +113,6 @@ SERIAL_UNIDADE_3 = [
 # UNIDADE 4 - 35 CHROMES - SEM SERIAL - 04.12.0001 ATÉ 04.12.0035
 SERIAL_UNIDADE_4 = [(f"04.12.{i:04d}", "Sem serial", "Sem serial") for i in range(1, 36)]
 
-# OUTRAS UNIDADES - POR ENQUANTO VAZIAS, QUANDO VOCÊ MANDAR OS NUMEROS É SÓ COLOCAR AQUI
 SERIAL_UNIDADE_2 = []
 SERIAL_UNIDADE_5 = []
 SERIAL_UNIDADE_6 = []
@@ -132,6 +131,16 @@ def totais_inventario():
     total = sum([len(x[1]) for x in lista])
     return lista, total
 
+def emprestados_por_unidade():
+    # Conta quantos estão Em uso / Esqueceu de devolver em cada unidade
+    cont = {f"Unidade {i}": 0 for i in range(1, 8)}
+    for r in registros:
+        if r['status'] in ('Em uso', 'Esqueceu de devolver', 'Manutenção'):
+            for i in range(1, 8):
+                if r['unidade'].startswith(f"Unidade {i}"):
+                    cont[f"Unidade {i}"] += 1
+    return cont
+
 @app.route("/")
 def index():
     agora = hora_brasil()
@@ -142,7 +151,25 @@ def index():
     opcoes1 = "".join([f"<option value='{a} - {c}'>{a} - {c} - {b}</option>" for a,b,c in SERIAL_UNIDADE_1])
     opcoes3 = "".join([f"<option value='{a} - {c}'>{a} - {c} - {b}</option>" for a,b,c in SERIAL_UNIDADE_3])
     opcoes4 = "".join([f"<option value='{a}'>{a}</option>" for a,b,c in SERIAL_UNIDADE_4])
-    _, total_inventario = totais_inventario()
+    lista_inv, total_inventario = totais_inventario()
+    emp = emprestados_por_unidade()
+    # Monta os dados para o JS: total e emprestado de cada unidade
+    dados_js = ""
+    for nome, itens in lista_inv:
+        chave = nome.split(" - ")[0]  # Unidade 1
+        total_u = len(itens)
+        emp_u = emp.get(chave, 0)
+        disp_u = total_u - emp_u
+        dados_js += f"'{nome}': {{total:{total_u}, emp:{emp_u}, disp:{disp_u}}},"
+    # Mini resumo de todas as unidades embaixo das abas
+    resumo_unidades = ""
+    for nome, itens in lista_inv:
+        chave = nome.split(" - ")[0]
+        total_u = len(itens)
+        emp_u = emp.get(chave, 0)
+        disp_u = total_u - emp_u
+        cor_disp = "color:red; font-weight:bold;" if emp_u > 0 else "color:green; font-weight:bold;"
+        resumo_unidades += f"""<div style="background:white; border-radius:8px; padding:8px; flex:1 1 30%; min-width:100px; text-align:center; font-size:12px;"><b>{chave}</b><br>Total: {total_u}<br>Em uso: {emp_u}<br><span style="{cor_disp}">Disponível: {disp_u}</span></div>"""
     html = f"""
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
     <style>
@@ -163,6 +190,7 @@ def index():
     .botoes button{{width:100%; font-weight:bold; font-size:14px}}
     .abas{{display:flex; gap:8px; padding:10px 12px 0 12px}}
     .abas a{{flex:1; text-align:center; padding:12px; border-radius:8px; font-weight:bold; text-decoration:none; font-size:15px}}
+    .estoque-box{{background:#fff3cd; border:2px solid #ffcc00; border-radius:10px; padding:10px; margin:10px 12px 0 12px; text-align:center; font-size:15px; display:none}}
     </style>
     <div class="box">
     <div class="topo-marrom"><img src="https://raw.githubusercontent.com/abraaosantos-design/euclides-cromebook/main/foto.jpg"></div>
@@ -171,8 +199,9 @@ def index():
       <a href="/" style="background:white; color:#5C2E12;">📋 Empréstimo</a>
       <a href="/inventario" style="background:#00aaff; color:white;">📦 Inventário Total: {total_inventario}</a>
     </div>
+    <div style="display:flex; flex-wrap:wrap; gap:6px; padding:10px 12px 0 12px;">{resumo_unidades}</div>
     <form action="/cadastrar" method="post" style="padding:8px 12px 0 12px;">
-        <select name="unidade" id="unidadeSelect" onchange="atualizarSerial()" required>
+        <select name="unidade" id="unidadeSelect" onchange="atualizarSerial(); mostrarEstoque();" required>
             <option value="">Selecione a Unidade</option>
             <option>Unidade 1 - Colégio</option>
             <option>Unidade 2 - Creche Vila da Penha</option>
@@ -182,6 +211,7 @@ def index():
             <option>Unidade 6 - Valqueire</option>
             <option>Unidade 7 - Valqueire</option>
         </select>
+        <div id="estoqueBox" class="estoque-box"></div>
         <input name="nome" placeholder="Nome do aluno" required>
         <input name="turma" placeholder="Turma ex: 901" required>
         <label style="font-size:12px; font-weight:bold; color:white;">N do Chromebook / Serial:</label>
@@ -201,9 +231,18 @@ def index():
         <button style="background:#00aaff;color:white; width:100%; padding:10px; font-weight:bold; font-size:16px; margin-top:5px;">Cadastrar</button>
     </form>
     <script>
+    var dadosEstoque = {{{dados_js}}};
     var opcoesUnidade1 = `<option value="">Clique aqui e escolha o Serial - Unidade 1</option>{opcoes1}`;
     var opcoesUnidade3 = `<option value="">Clique aqui e escolha o Serial - Unidade 3</option>{opcoes3}`;
     var opcoesUnidade4 = `<option value="">Clique aqui e escolha - Unidade 4 - Cachambi</option>{opcoes4}`;
+    function mostrarEstoque(){{
+        var u = document.getElementById('unidadeSelect').value;
+        var box = document.getElementById('estoqueBox');
+        if(!u || !dadosEstoque[u]){{ box.style.display='none'; return; }}
+        var d = dadosEstoque[u];
+        box.style.display='block';
+        box.innerHTML = '📦 ' + u + ' — Total: <b>' + d.total + '</b> | Em uso: <b>' + d.emp + '</b> | Disponível: <b style="color:red; font-size:18px;">' + d.disp + '</b>';
+    }}
     function atualizarSerial(){{
         var u = document.getElementById('unidadeSelect').value;
         var s = document.getElementById('chromebookSelect');
@@ -257,6 +296,9 @@ def index():
 @app.route("/inventario")
 def inventario():
     lista, total = totais_inventario()
+    emp = emprestados_por_unidade()
+    total_emp = sum(emp.values())
+    total_disp = total - total_emp
     html = f"""
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
     <style>
@@ -274,10 +316,13 @@ def inventario():
       <a href="/" style="background:white; color:#5C2E12;">📋 Empréstimo</a>
       <a href="/inventario" style="background:#00aaff; color:white;">📦 Inventário</a>
     </div>
-    <div class="total-geral">📦 TOTAL GERAL: {total} Chromebooks<br><span style="font-size:14px;">nas 7 Unidades</span></div>
+    <div class="total-geral">📦 TOTAL GERAL: {total} Chromebooks<br><span style="font-size:14px;">Em uso: {total_emp} | Disponível: <span style="color:#ffcccc;">{total_disp}</span> | nas 7 Unidades</span></div>
     """
     for nome_unidade, itens in lista:
-        html += f"""<div class="card"><div style="font-size:18px; font-weight:bold;">{nome_unidade} — <span style="color:#00aaff;">{len(itens)} chromebooks</span></div>"""
+        chave = nome_unidade.split(" - ")[0]
+        emp_u = emp.get(chave, 0)
+        disp_u = len(itens) - emp_u
+        html += f"""<div class="card"><div style="font-size:18px; font-weight:bold;">{nome_unidade} — <span style="color:#00aaff;">{len(itens)} total</span><br><span style="font-size:14px; font-weight:normal;">Em uso: {emp_u} | Disponível: <span style="color:red; font-weight:bold;">{disp_u}</span></span></div>"""
         if len(itens) == 0:
             html += f"""<div class="linha" style="color:#999;">Nenhum chromebook cadastrado ainda</div>"""
         for codigo, marca, serial in itens:
