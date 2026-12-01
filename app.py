@@ -152,8 +152,13 @@ def index():
         <input name="turma" placeholder="Turma ex: 901" required>
         <label style="font-size:12px; font-weight:bold; color:white;">N do Chromebook / Serial:</label>
         <select name="chromebook" id="chromebookSelect" required><option value="">Primeiro selecione a Unidade</option></select>
-        <select name="tipo_responsavel" required><option>Professor</option><option>Mediador</option><option>Outro / Responsável</option></select>
-        <input name="nome_responsavel" placeholder="Nome do Professor / Mediador" required>
+        <select name="tipo_responsavel" id="tipoResp" onchange="verificarLiberado()" required>
+            <option>Professor</option>
+            <option>Mediador</option>
+            <option>Outro / Responsável</option>
+            <option>Liberado pra Pesquisa</option>
+        </select>
+        <input name="nome_responsavel" id="nomeResp" placeholder="Nome do Professor / Mediador">
         <select name="status" id="selectStatus" onchange="pintarSelect()" style="background:green; color:white; font-weight:bold;">
             <option style="background:green; color:white;">Em uso</option>
             <option style="background:yellow; color:black;">Esqueceu de devolver</option>
@@ -171,6 +176,18 @@ def index():
         else if(u.includes('Unidade 3')){{ s.innerHTML = opcoesUnidade3; }}
         else if(u == ''){{ s.innerHTML = '<option value="">Primeiro selecione a Unidade</option>'; }}
         else {{ s.innerHTML = '<option value="">Nenhum serial cadastrado para esta unidade - Vazio</option>'; }}
+    }}
+    function verificarLiberado(){{
+        var t = document.getElementById('tipoResp').value;
+        var n = document.getElementById('nomeResp');
+        if(t == 'Liberado pra Pesquisa'){{
+            n.value = '';
+            n.placeholder = 'Liberado pra Pesquisa - não precisa de nome';
+            n.style.background = '#e0e0e0';
+        }} else {{
+            n.placeholder = 'Nome do Professor / Mediador';
+            n.style.background = 'white';
+        }}
     }}
     function pintarSelect(){{
         var s = document.getElementById('selectStatus');
@@ -199,8 +216,13 @@ def index():
 @app.route("/cadastrar", methods=["POST"])
 def cadastrar():
     tipo = request.form.get('tipo_responsavel', 'Professor')
-    nome_resp = request.form.get('nome_responsavel', '')
-    responsavel = f"{tipo}: {nome_resp}" if nome_resp else tipo
+    nome_resp = request.form.get('nome_responsavel', '').strip()
+    if tipo == 'Liberado pra Pesquisa':
+        responsavel = 'Liberado pra Pesquisa'
+    elif nome_resp:
+        responsavel = f"{tipo}: {nome_resp}"
+    else:
+        responsavel = tipo
     hora = hora_brasil().strftime('%H:%M')
     registros.append({"id": proximo_id[0],"hora": hora,"unidade": request.form['unidade'],"nome": request.form['nome'],"turma": request.form['turma'],"chromebook": request.form['chromebook'],"responsavel": responsavel,"status": request.form['status']})
     proximo_id[0] += 1
@@ -208,7 +230,6 @@ def cadastrar():
 
 @app.route("/devolver/<int:id>", methods=["POST"])
 def devolver(id):
-    # APERTOU EM DEVOLVIDO = DESAPARECE NA HORA
     global registros
     registros = [r for r in registros if r['id'] != id]
     return redirect(url_for('index'))
