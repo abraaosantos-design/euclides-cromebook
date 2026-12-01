@@ -18,7 +18,7 @@ def cor_status(status):
         return "background:purple; color:white;"
     return "background:gray; color:white;"
 
-# UNIDADE 1 - 59 CHROMES - 01.12.0001 até 01.12.0065
+# UNIDADE 1 - 59 CHROMES
 SERIAL_UNIDADE_1 = [
     ("01.12.0058","Acer","NXJHMAA0015242D7852P00"),
     ("01.12.0001","Lenovo","PF24GVA3"),
@@ -81,7 +81,7 @@ SERIAL_UNIDADE_1 = [
     ("01.12.0065","Lenovo","PF254FGV"),
 ]
 
-# UNIDADE 3 - 25 CHROMES - 03.12.0001 até 03.12.0025
+# UNIDADE 3 - 25 CHROMES
 SERIAL_UNIDADE_3 = [
     ("03.12.0001","Lenovo","PF24G6BR"),
     ("03.12.0002","Lenovo","P20A4G11"),
@@ -112,7 +112,6 @@ SERIAL_UNIDADE_3 = [
 
 @app.route("/")
 def index():
-    # CORRIGIDO: Hora de Brasília, não hora do servidor (UTC)
     hora_brasil = datetime.now(timezone.utc) - timedelta(hours=3)
     hora_atual = hora_brasil.hour
     for r in registros:
@@ -141,7 +140,12 @@ def index():
         <select name="unidade" id="unidadeSelect" onchange="atualizarSerial()" required>
             <option value="">Selecione a Unidade</option>
             <option>Unidade 1 - Colégio</option>
+            <option>Unidade 2 - Creche Vila da Penha</option>
             <option>Unidade 3 - Vila da Penha</option>
+            <option>Unidade 4 - Cachambi</option>
+            <option>Unidade 5 - Vila Isabel</option>
+            <option>Unidade 6 - Valqueire</option>
+            <option>Unidade 7 - Valqueire</option>
         </select>
         <input name="nome" placeholder="Nome do aluno" required>
         <input name="turma" placeholder="Turma ex: 901" required>
@@ -164,7 +168,8 @@ def index():
         var s = document.getElementById('chromebookSelect');
         if(u.includes('Unidade 1')){{ s.innerHTML = opcoesUnidade1; }}
         else if(u.includes('Unidade 3')){{ s.innerHTML = opcoesUnidade3; }}
-        else {{ s.innerHTML = '<option value="">Primeiro selecione a Unidade</option>'; }}
+        else if(u == ''){{ s.innerHTML = '<option value="">Primeiro selecione a Unidade</option>'; }}
+        else {{ s.innerHTML = '<option value="">Nenhum serial cadastrado para esta unidade - Vazio</option>'; }}
     }}
     function pintarSelect(){{
         var s = document.getElementById('selectStatus');
