@@ -123,16 +123,20 @@ def index():
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
     <style>
     *{{box-sizing:border-box}}
-    body{{font-family:Arial; background:#5C2E12; padding:0; margin:0}}
+    body{{font-family:Arial; background:#5C2E12; padding:0; margin:0; overflow-x:hidden}}
     .box{{background:#5C2E12; width:100%; margin:0 auto; padding:0 0 10px 0; max-width:700px}}
     .topo-marrom{{text-align:center; padding:14px 0 8px 0}}
     .topo-marrom img{{width:88%; max-width:560px; display:block; margin:0 auto; background:white; border-radius:12px; padding:12px}}
     input,select{{width:100%; padding:9px 12px; margin:4px 0; border:1px solid #ccc; border-radius:6px; font-size:15px; display:block; background:white}}
-    button{{padding:8px 14px; border:none; border-radius:6px; cursor:pointer}}
-    .tabela-wrap{{overflow-x:auto; background:white; border-radius:8px; margin:10px 12px 0 12px; width:calc(100% - 24px)}}
-    .tabela-wrap table{{width:850px; min-width:850px; border-collapse:collapse; font-size:13px; background:white}}
-    th,td{{padding:6px; border-bottom:1px solid #ddd; text-align:center; white-space:nowrap}}
-    .badge{{padding:5px 10px; border-radius:20px; font-weight:bold; font-size:12px; white-space:nowrap}}
+    button{{padding:10px 14px; border:none; border-radius:6px; cursor:pointer}}
+    .lista{{padding:10px 12px 0 12px}}
+    .card{{background:white; border-radius:10px; padding:10px 12px; margin-bottom:10px; width:100%}}
+    .card-linha{{font-size:14px; margin:3px 0; word-break:break-word; line-height:1.4}}
+    .card-nome{{font-size:17px; font-weight:bold}}
+    .badge{{padding:5px 12px; border-radius:20px; font-weight:bold; font-size:13px; display:inline-block}}
+    .botoes{{display:flex; gap:8px; margin-top:8px}}
+    .botoes form{{flex:1}}
+    .botoes button{{width:100%; font-weight:bold; font-size:14px}}
     </style>
     <div class="box">
     <div class="topo-marrom"><img src="https://raw.githubusercontent.com/abraaosantos-design/euclides-cromebook/main/foto.jpg"></div>
@@ -196,21 +200,26 @@ def index():
         if(s.value == 'Manutenção'){{ s.style.background='orange'; s.style.color='white'; }}
     }}
     </script>
-    <div class="tabela-wrap"><table>
-    <tr><th>ID</th><th>Hora</th><th>Unidade</th><th>Aluno</th><th>Turma</th><th>Chromebook / Serial</th><th>Responsável</th><th>Status</th><th>Acao</th></tr>
+    <div class="lista">
     """
     for r in registros:
         estilo = cor_status(r['status'])
         responsavel = r.get('responsavel', '')
         hora = r.get('hora', '')
         html += f"""
-        <tr><td>{r['id']}</td><td>{hora}</td><td>{r['unidade']}</td><td>{r['nome']}</td><td>{r['turma']}</td><td>{r['chromebook']}</td><td>{responsavel}</td><td><span class="badge" style="{estilo}">{r['status']}</span></td>
-        <td>
-          <form action="/devolver/{r['id']}" method="post" style="display:inline"><button style="background:#00aaff;color:white">Devolvido</button></form>
-          <form action="/excluir/{r['id']}" method="post" style="display:inline"><button style="background:red;color:white">Excluir</button></form>
-        </td></tr>
+        <div class="card">
+          <div class="card-linha card-nome">{r['nome']} - Turma {r['turma']}</div>
+          <div class="card-linha">🕐 Hora: {hora} | {r['unidade']}</div>
+          <div class="card-linha">💻 {r['chromebook']}</div>
+          <div class="card-linha">👤 {responsavel}</div>
+          <div class="card-linha" style="margin-top:6px;"><span class="badge" style="{estilo}">{r['status']}</span></div>
+          <div class="botoes">
+            <form action="/devolver/{r['id']}" method="post"><button style="background:#00aaff;color:white">Devolvido</button></form>
+            <form action="/excluir/{r['id']}" method="post"><button style="background:red;color:white">Excluir</button></form>
+          </div>
+        </div>
         """
-    html += "</table></div></div>"
+    html += "</div></div>"
     return render_template_string(html)
 
 @app.route("/cadastrar", methods=["POST"])
