@@ -1,6 +1,5 @@
-from flask import Flask, request, redirect, url_for, render_template_string, send_file
+from flask import Flask, request, redirect, url_for, render_template_string
 from datetime import datetime, timezone, timedelta
-import os
 
 app = Flask(__name__)
 
@@ -17,6 +16,9 @@ def cor_status(status):
     if status == "Não entregou no dia":
         return "background:purple; color:white;"
     return "background:gray; color:white;"
+
+def hora_brasil():
+    return datetime.now(timezone.utc) - timedelta(hours=3)
 
 # UNIDADE 1 - 59 CHROMES
 SERIAL_UNIDADE_1 = [
@@ -112,8 +114,8 @@ SERIAL_UNIDADE_3 = [
 
 @app.route("/")
 def index():
-    hora_brasil = datetime.now(timezone.utc) - timedelta(hours=3)
-    hora_atual = hora_brasil.hour
+    agora = hora_brasil()
+    hora_atual = agora.hour
     for r in registros:
         if r['status'] == 'Em uso' and hora_atual >= 18:
             r['status'] = 'Não entregou no dia'
@@ -130,12 +132,13 @@ def index():
     input,select{{width:100%; padding:9px 12px; margin:4px 0; border:1px solid #ccc; border-radius:6px; font-size:15px; display:block; background:white}}
     button{{padding:8px 14px; border:none; border-radius:6px; cursor:pointer}}
     .tabela-wrap{{overflow-x:auto; background:white; border-radius:8px; margin:10px 12px 0 12px; width:calc(100% - 24px)}}
-    .tabela-wrap table{{width:750px; min-width:750px; border-collapse:collapse; font-size:13px; background:white}}
+    .tabela-wrap table{{width:850px; min-width:850px; border-collapse:collapse; font-size:13px; background:white}}
     th,td{{padding:6px; border-bottom:1px solid #ddd; text-align:center; white-space:nowrap}}
     .badge{{padding:5px 10px; border-radius:20px; font-weight:bold; font-size:12px; white-space:nowrap}}
     </style>
     <div class="box">
     <div class="topo-marrom"><img src="https://raw.githubusercontent.com/abraaosantos-design/euclides-cromebook/main/foto.jpg"></div>
+    <p style="color:white; text-align:center; font-weight:bold; margin:0;">Agora em Brasília: {agora.strftime('%d/%m - %H:%M')}</p>
     <form action="/cadastrar" method="post" style="padding:8px 12px 0 12px;">
         <select name="unidade" id="unidadeSelect" onchange="atualizarSerial()" required>
             <option value="">Selecione a Unidade</option>
@@ -179,13 +182,18 @@ def index():
     }}
     </script>
     <div class="tabela-wrap"><table>
-    <tr><th>ID</th><th>Unidade</th><th>Aluno</th><th>Turma</th><th>Chromebook / Serial</th><th>Responsável</th><th>Status</th><th>Acao</th></tr>
+    <tr><th>ID</th><th>Hora</th><th>Unidade</th><th>Aluno</th><th>Turma</th><th>Chromebook / Serial</th><th>Responsável</th><th>Status</th><th>Acao</th></tr>
     """
     for r in registros:
         estilo = cor_status(r['status'])
         responsavel = r.get('responsavel', '')
+        hora = r.get('hora', '')
         html += f"""
-        <tr><td>{r['id']}</td><td>{r['unidade']}</td><td>{r['nome']}</td><td>{r['turma']}</td><td>{r['chromebook']}</td><td>{responsavel}</td><td><span class="badge" style="{estilo}">{r['status']}</span></td><td><form action="/excluir/{r['id']}" method="post" style="display:inline"><button style="background:red;color:white">Excluir</button></form></td></tr>
+        <tr><td>{r['id']}</td><td>{hora}</td><td>{r['unidade']}</td><td>{r['nome']}</td><td>{r['turma']}</td><td>{r['chromebook']}</td><td>{responsavel}</td><td><span class="badge" style="{estilo}">{r['status']}</span></td>
+        <td>
+          <form action="/devolver/{r['id']}" method="post" style="display:inline"><button style="background:green;color:white">Devolver</button></form>
+          <form action="/excluir/{r['id']}" method="post" style="display:inline"><button style="background:red;color:white">Excluir</button></form>
+        </td></tr>
         """
     html += "</table></div></div>"
     return render_template_string(html)
@@ -195,8 +203,17 @@ def cadastrar():
     tipo = request.form.get('tipo_responsavel', 'Professor')
     nome_resp = request.form.get('nome_responsavel', '')
     responsavel = f"{tipo}: {nome_resp}" if nome_resp else tipo
-    registros.append({"id": proximo_id[0],"unidade": request.form['unidade'],"nome": request.form['nome'],"turma": request.form['turma'],"chromebook": request.form['chromebook'],"responsavel": responsavel,"status": request.form['status']})
+    hora = hora_brasil().strftime('%H:%M')
+    registros.append({"id": proximo_id[0],"hora": hora,"unidade": request.form['unidade'],"nome": request.form['nome'],"turma": request.form['turma'],"chromebook": request.form['chromebook'],"responsavel": responsavel,"status": request.form['status']})
     proximo_id[0] += 1
+    return redirect(url_for('index'))
+
+@app.route("/devolver/<int:id>", methods=["POST"])
+def devolver(id):
+    for r in registros:
+        if r['id'] == id:
+            r['status'] = 'Devolvido'
+            r['hora'] = r.get('hora','') + ' / Dev: ' + hora_brasil().strftime('%H:%M')
     return redirect(url_for('index'))
 
 @app.route("/excluir/<int:id>", methods=["POST"])
