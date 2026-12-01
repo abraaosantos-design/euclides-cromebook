@@ -132,7 +132,6 @@ def totais_inventario():
     return lista, total
 
 def emprestados_por_unidade():
-    # Conta quantos estão Em uso / Esqueceu de devolver em cada unidade
     cont = {f"Unidade {i}": 0 for i in range(1, 8)}
     for r in registros:
         if r['status'] in ('Em uso', 'Esqueceu de devolver', 'Manutenção'):
@@ -141,6 +140,16 @@ def emprestados_por_unidade():
                     cont[f"Unidade {i}"] += 1
     return cont
 
+def lista_por_unidade(nome_unidade):
+    if nome_unidade.startswith("Unidade 1"): return SERIAL_UNIDADE_1
+    if nome_unidade.startswith("Unidade 2"): return SERIAL_UNIDADE_2
+    if nome_unidade.startswith("Unidade 3"): return SERIAL_UNIDADE_3
+    if nome_unidade.startswith("Unidade 4"): return SERIAL_UNIDADE_4
+    if nome_unidade.startswith("Unidade 5"): return SERIAL_UNIDADE_5
+    if nome_unidade.startswith("Unidade 6"): return SERIAL_UNIDADE_6
+    if nome_unidade.startswith("Unidade 7"): return SERIAL_UNIDADE_7
+    return []
+
 @app.route("/")
 def index():
     agora = hora_brasil()
@@ -148,20 +157,29 @@ def index():
     for r in registros:
         if r['status'] == 'Em uso' and hora_atual >= 18:
             r['status'] = 'Esqueceu de devolver'
-    opcoes1 = "".join([f"<option value='{a} - {c}'>{a} - {c} - {b}</option>" for a,b,c in SERIAL_UNIDADE_1])
-    opcoes3 = "".join([f"<option value='{a} - {c}'>{a} - {c} - {b}</option>" for a,b,c in SERIAL_UNIDADE_3])
-    opcoes4 = "".join([f"<option value='{a}'>{a}</option>" for a,b,c in SERIAL_UNIDADE_4])
+    # Opções para o campo de busca livre - todas as unidades juntas
+    def opt(lista, prefixo):
+        out = ""
+        for a,b,c in lista:
+            if c == "Sem serial":
+                out += f"<option value='{a}'></option>"
+            else:
+                out += f"<option value='{a} - {c}'></option>"
+        return out
+    todas_opcoes = opt(SERIAL_UNIDADE_1, "1") + opt(SERIAL_UNIDADE_3, "3") + opt(SERIAL_UNIDADE_4, "4") + opt(SERIAL_UNIDADE_2, "2") + opt(SERIAL_UNIDADE_5, "5") + opt(SERIAL_UNIDADE_6, "6") + opt(SERIAL_UNIDADE_7, "7")
+    # Opções separadas por unidade para filtrar quando escolher a unidade
+    op1 = "".join([f"<option value='{a} - {c}'></option>" for a,b,c in SERIAL_UNIDADE_1 if c != "Sem serial"] + [f"<option value='{a}'></option>" for a,b,c in SERIAL_UNIDADE_1 if c == "Sem serial"])
+    op3 = "".join([f"<option value='{a} - {c}'></option>" for a,b,c in SERIAL_UNIDADE_3])
+    op4 = "".join([f"<option value='{a}'></option>" for a,b,c in SERIAL_UNIDADE_4])
     lista_inv, total_inventario = totais_inventario()
     emp = emprestados_por_unidade()
-    # Monta os dados para o JS: total e emprestado de cada unidade
     dados_js = ""
     for nome, itens in lista_inv:
-        chave = nome.split(" - ")[0]  # Unidade 1
+        chave = nome.split(" - ")[0]
         total_u = len(itens)
         emp_u = emp.get(chave, 0)
         disp_u = total_u - emp_u
         dados_js += f"'{nome}': {{total:{total_u}, emp:{emp_u}, disp:{disp_u}}},"
-    # Mini resumo de todas as unidades embaixo das abas
     resumo_unidades = ""
     for nome, itens in lista_inv:
         chave = nome.split(" - ")[0]
@@ -191,6 +209,7 @@ def index():
     .abas{{display:flex; gap:8px; padding:10px 12px 0 12px}}
     .abas a{{flex:1; text-align:center; padding:12px; border-radius:8px; font-weight:bold; text-decoration:none; font-size:15px}}
     .estoque-box{{background:#fff3cd; border:2px solid #ffcc00; border-radius:10px; padding:10px; margin:10px 12px 0 12px; text-align:center; font-size:15px; display:none}}
+    .dica{{font-size:12px; color:white; margin:2px 0 4px 0}}
     </style>
     <div class="box">
     <div class="topo-marrom"><img src="https://raw.githubusercontent.com/abraaosantos-design/euclides-cromebook/main/foto.jpg"></div>
@@ -214,8 +233,10 @@ def index():
         <div id="estoqueBox" class="estoque-box"></div>
         <input name="nome" placeholder="Nome do aluno" required>
         <input name="turma" placeholder="Turma ex: 901" required>
-        <label style="font-size:12px; font-weight:bold; color:white;">N do Chromebook / Serial:</label>
-        <select name="chromebook" id="chromebookSelect" required><option value="">Primeiro selecione a Unidade</option></select>
+        <label style="font-size:12px; font-weight:bold; color:white;">N do Chromebook / Serial - Digite para procurar ou digite um novo:</label>
+        <input name="chromebook" id="chromebookInput" list="listaChrome" placeholder="🔍 Digite o número ou serial... ex: 01.12.0001 ou PF24..." autocomplete="off" required>
+        <datalist id="listaChrome">{todas_opcoes}</datalist>
+        <p class="dica">💡 Pode escrever qualquer serial novo aqui - se não existir, ele vai ser adicionado sozinho no inventário da unidade!</p>
         <select name="tipo_responsavel" id="tipoResp" onchange="verificarLiberado()" required>
             <option>Professor</option>
             <option>Mediador</option>
@@ -232,9 +253,6 @@ def index():
     </form>
     <script>
     var dadosEstoque = {{{dados_js}}};
-    var opcoesUnidade1 = `<option value="">Clique aqui e escolha o Serial - Unidade 1</option>{opcoes1}`;
-    var opcoesUnidade3 = `<option value="">Clique aqui e escolha o Serial - Unidade 3</option>{opcoes3}`;
-    var opcoesUnidade4 = `<option value="">Clique aqui e escolha - Unidade 4 - Cachambi</option>{opcoes4}`;
     function mostrarEstoque(){{
         var u = document.getElementById('unidadeSelect').value;
         var box = document.getElementById('estoqueBox');
@@ -245,12 +263,18 @@ def index():
     }}
     function atualizarSerial(){{
         var u = document.getElementById('unidadeSelect').value;
-        var s = document.getElementById('chromebookSelect');
-        if(u.includes('Unidade 1')){{ s.innerHTML = opcoesUnidade1; }}
-        else if(u.includes('Unidade 3')){{ s.innerHTML = opcoesUnidade3; }}
-        else if(u.includes('Unidade 4')){{ s.innerHTML = opcoesUnidade4; }}
-        else if(u == ''){{ s.innerHTML = '<option value="">Primeiro selecione a Unidade</option>'; }}
-        else {{ s.innerHTML = '<option value="">Nenhum serial cadastrado para esta unidade - Vazio</option>'; }}
+        var dl = document.getElementById('listaChrome');
+        var inp = document.getElementById('chromebookInput');
+        inp.value = '';
+        inp.placeholder = '🔍 Digite para procurar na ' + u + ' ou digite um novo...';
+        // Filtra a lista pela unidade escolhida
+        var op1 = `{op1}`;
+        var op3 = `{op3}`;
+        var op4 = `{op4}`;
+        if(u.includes('Unidade 1')){{ dl.innerHTML = op1; }}
+        else if(u.includes('Unidade 3')){{ dl.innerHTML = op3; }}
+        else if(u.includes('Unidade 4')){{ dl.innerHTML = op4; }}
+        else {{ dl.innerHTML = ''; }}
     }}
     function verificarLiberado(){{
         var t = document.getElementById('tipoResp').value;
@@ -345,7 +369,19 @@ def cadastrar():
     else:
         responsavel = tipo
     hora = hora_brasil().strftime('%H:%M')
-    registros.append({"id": proximo_id[0],"hora": hora,"unidade": request.form['unidade'],"nome": request.form['nome'],"turma": request.form['turma'],"chromebook": request.form['chromebook'],"responsavel": responsavel,"status": request.form['status']})
+    unidade = request.form['unidade']
+    chrome = request.form['chromebook'].strip()
+    # NOVO: Se o serial digitado não existir, adiciona sozinho no inventário da unidade
+    lista = lista_por_unidade(unidade)
+    ja_existe = any([chrome == f"{a} - {c}" or chrome == a or chrome == c for a,b,c in lista])
+    if chrome and not ja_existe:
+        # Tenta separar "numero - serial" se a pessoa digitou assim
+        if " - " in chrome:
+            partes = chrome.split(" - ", 1)
+            lista.append((partes[0], "Novo", partes[1]))
+        else:
+            lista.append((chrome, "Novo", chrome))
+    registros.append({"id": proximo_id[0],"hora": hora,"unidade": unidade,"nome": request.form['nome'],"turma": request.form['turma'],"chromebook": chrome,"responsavel": responsavel,"status": request.form['status']})
     proximo_id[0] += 1
     return redirect(url_for('index'))
 
