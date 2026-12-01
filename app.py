@@ -9,8 +9,6 @@ proximo_id = [1]
 def cor_status(status):
     if status == "Em uso":
         return "background:green; color:white;"
-    if status == "Devolvido":
-        return "background:#00aaff; color:white;"
     if status == "Esqueceu de devolver":
         return "background:yellow; color:black;"
     if status == "Manutenção":
@@ -158,7 +156,6 @@ def index():
         <input name="nome_responsavel" placeholder="Nome do Professor / Mediador" required>
         <select name="status" id="selectStatus" onchange="pintarSelect()" style="background:green; color:white; font-weight:bold;">
             <option style="background:green; color:white;">Em uso</option>
-            <option style="background:#00aaff; color:white;">Devolvido</option>
             <option style="background:yellow; color:black;">Esqueceu de devolver</option>
             <option style="background:orange; color:white;">Manutenção</option>
         </select>
@@ -178,7 +175,6 @@ def index():
     function pintarSelect(){{
         var s = document.getElementById('selectStatus');
         if(s.value == 'Em uso'){{ s.style.background='green'; s.style.color='white'; }}
-        if(s.value == 'Devolvido'){{ s.style.background='#00aaff'; s.style.color='white'; }}
         if(s.value == 'Esqueceu de devolver'){{ s.style.background='yellow'; s.style.color='black'; }}
         if(s.value == 'Manutenção'){{ s.style.background='orange'; s.style.color='white'; }}
     }}
@@ -190,14 +186,12 @@ def index():
         estilo = cor_status(r['status'])
         responsavel = r.get('responsavel', '')
         hora = r.get('hora', '')
-        # Se já está Devolvido (azul), o botão azul faz sumir
-        if r['status'] == 'Devolvido':
-            acao = f"""<form action="/sumir/{r['id']}" method="post" style="display:inline"><button style="background:#00aaff;color:white">Devolvido - Clique p/ Sumir</button></form>"""
-        else:
-            acao = f"""<form action="/devolver/{r['id']}" method="post" style="display:inline"><button style="background:#00aaff;color:white">Devolver</button></form>
-            <form action="/excluir/{r['id']}" method="post" style="display:inline"><button style="background:red;color:white">Excluir</button></form>"""
         html += f"""
-        <tr><td>{r['id']}</td><td>{hora}</td><td>{r['unidade']}</td><td>{r['nome']}</td><td>{r['turma']}</td><td>{r['chromebook']}</td><td>{responsavel}</td><td><span class="badge" style="{estilo}">{r['status']}</span></td><td>{acao}</td></tr>
+        <tr><td>{r['id']}</td><td>{hora}</td><td>{r['unidade']}</td><td>{r['nome']}</td><td>{r['turma']}</td><td>{r['chromebook']}</td><td>{responsavel}</td><td><span class="badge" style="{estilo}">{r['status']}</span></td>
+        <td>
+          <form action="/devolver/{r['id']}" method="post" style="display:inline"><button style="background:#00aaff;color:white">Devolvido</button></form>
+          <form action="/excluir/{r['id']}" method="post" style="display:inline"><button style="background:red;color:white">Excluir</button></form>
+        </td></tr>
         """
     html += "</table></div></div>"
     return render_template_string(html)
@@ -214,13 +208,7 @@ def cadastrar():
 
 @app.route("/devolver/<int:id>", methods=["POST"])
 def devolver(id):
-    for r in registros:
-        if r['id'] == id:
-            r['status'] = 'Devolvido'
-    return redirect(url_for('index'))
-
-@app.route("/sumir/<int:id>", methods=["POST"])
-def sumir(id):
+    # APERTOU EM DEVOLVIDO = DESAPARECE NA HORA
     global registros
     registros = [r for r in registros if r['id'] != id]
     return redirect(url_for('index'))
