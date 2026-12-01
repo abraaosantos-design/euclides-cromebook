@@ -156,7 +156,7 @@ def index():
             <option>Professor</option>
             <option>Mediador</option>
             <option>Outro / Responsável</option>
-            <option>Liberado pra Pesquisa</option>
+            <option>Livre Maker</option>
         </select>
         <input name="nome_responsavel" id="nomeResp" placeholder="Nome do Professor / Mediador">
         <select name="status" id="selectStatus" onchange="pintarSelect()" style="background:green; color:white; font-weight:bold;">
@@ -180,9 +180,9 @@ def index():
     function verificarLiberado(){{
         var t = document.getElementById('tipoResp').value;
         var n = document.getElementById('nomeResp');
-        if(t == 'Liberado pra Pesquisa'){{
+        if(t == 'Livre Maker'){{
             n.value = '';
-            n.placeholder = 'Liberado pra Pesquisa - não precisa de nome';
+            n.placeholder = 'Livre Maker - não precisa de nome';
             n.style.background = '#e0e0e0';
         }} else {{
             n.placeholder = 'Nome do Professor / Mediador';
@@ -217,8 +217,8 @@ def index():
 def cadastrar():
     tipo = request.form.get('tipo_responsavel', 'Professor')
     nome_resp = request.form.get('nome_responsavel', '').strip()
-    if tipo == 'Liberado pra Pesquisa':
-        responsavel = 'Liberado pra Pesquisa'
+    if tipo == 'Livre Maker':
+        responsavel = 'Livre Maker'
     elif nome_resp:
         responsavel = f"{tipo}: {nome_resp}"
     else:
