@@ -110,6 +110,9 @@ SERIAL_UNIDADE_3 = [
     ("03.12.0025","Acer","NXHKPAL002141909F49501"),
 ]
 
+# UNIDADE 4 - 35 CHROMES - SEM SERIAL - 04.12.0001 ATÉ 04.12.0035
+SERIAL_UNIDADE_4 = [(f"04.12.{i:04d}", "Sem serial", "Sem serial") for i in range(1, 36)]
+
 @app.route("/")
 def index():
     agora = hora_brasil()
@@ -119,6 +122,7 @@ def index():
             r['status'] = 'Esqueceu de devolver'
     opcoes1 = "".join([f"<option value='{a} - {c}'>{a} - {c} - {b}</option>" for a,b,c in SERIAL_UNIDADE_1])
     opcoes3 = "".join([f"<option value='{a} - {c}'>{a} - {c} - {b}</option>" for a,b,c in SERIAL_UNIDADE_3])
+    opcoes4 = "".join([f"<option value='{a}'>{a}</option>" for a,b,c in SERIAL_UNIDADE_4])
     html = f"""
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
     <style>
@@ -173,11 +177,13 @@ def index():
     <script>
     var opcoesUnidade1 = `<option value="">Clique aqui e escolha o Serial - Unidade 1</option>{opcoes1}`;
     var opcoesUnidade3 = `<option value="">Clique aqui e escolha o Serial - Unidade 3</option>{opcoes3}`;
+    var opcoesUnidade4 = `<option value="">Clique aqui e escolha - Unidade 4 - Cachambi</option>{opcoes4}`;
     function atualizarSerial(){{
         var u = document.getElementById('unidadeSelect').value;
         var s = document.getElementById('chromebookSelect');
         if(u.includes('Unidade 1')){{ s.innerHTML = opcoesUnidade1; }}
         else if(u.includes('Unidade 3')){{ s.innerHTML = opcoesUnidade3; }}
+        else if(u.includes('Unidade 4')){{ s.innerHTML = opcoesUnidade4; }}
         else if(u == ''){{ s.innerHTML = '<option value="">Primeiro selecione a Unidade</option>'; }}
         else {{ s.innerHTML = '<option value="">Nenhum serial cadastrado para esta unidade - Vazio</option>'; }}
     }}
