@@ -283,7 +283,6 @@ def index():
     .timer-label{{font-size:11px; color:#ccc; font-weight:bold}}
     .timer-valor{{font-family:monospace; font-size:26px; font-weight:bold; color:#00ff88; line-height:1.2}}
     .secao{{color:white; font-weight:bold; font-size:16px; margin:14px 0 8px 0}}
-    .quem-pegou{{background:#fff3cd; border-left:4px solid #ffcc00; padding:6px 8px; border-radius:6px; font-weight:bold; font-size:15px}}
     </style>
     <div class="box">
     <div class="topo-marrom"><img src="https://raw.githubusercontent.com/abraaosantos-design/euclides-cromebook/main/foto.jpg"></div>
@@ -308,7 +307,6 @@ def index():
         <div id="estoqueBox" class="estoque-box"></div>
         <input name="nome" placeholder="Nome do aluno" required>
         <input name="turma" placeholder="Turma ex: 901" required>
-        <input name="quem_pegou" placeholder="Quem pegou? Ex: Fernanda" required style="border:2px solid #ffcc00; background:#fffbe6;">
         <label style="font-size:12px; font-weight:bold; color:white;">N do Chromebook / Serial - Digite para procurar ou digite um novo:</label>
         <input name="chromebook" id="chromebookInput" list="listaChrome" placeholder="Digite o numero ou serial..." autocomplete="off" required>
         <datalist id="listaChrome">{todas_opcoes}</datalist>
@@ -397,7 +395,6 @@ def index():
             continue
         estilo = cor_status(r['status'])
         responsavel = r.get('responsavel', '')
-        quem_pegou = r.get('quem_pegou', '')
         hora = r.get('hora', '')
         ts = r.get('timestamp', agora.isoformat())
         html += f"""
@@ -405,7 +402,6 @@ def index():
           <div class="card-topo">
             <div class="card-info">
               <div class="card-linha card-nome">{r['nome']} - Turma {r['turma']}</div>
-              <div class="card-linha quem-pegou">Quem pegou: {quem_pegou}</div>
               <div class="card-linha">Hora: {hora} | {r['unidade']}</div>
               <div class="card-linha">{r['chromebook']}</div>
               <div class="card-linha">{responsavel}</div>
@@ -429,7 +425,6 @@ def index():
             continue
         estilo = cor_status(r['status'])
         responsavel = r.get('responsavel', '')
-        quem_pegou = r.get('quem_pegou', '')
         hora = r.get('hora', '')
         hora_dev = r.get('hora_devolucao', '')
         tempo_final = r.get('tempo_final', '00:00:00')
@@ -438,7 +433,6 @@ def index():
           <div class="card-topo">
             <div class="card-info">
               <div class="card-linha card-nome">{r['nome']} - Turma {r['turma']}</div>
-              <div class="card-linha quem-pegou">Quem pegou: {quem_pegou}</div>
               <div class="card-linha">Pegou as: {hora} | Devolveu as: {hora_dev} | {r['unidade']}</div>
               <div class="card-linha">{r['chromebook']}</div>
               <div class="card-linha">{responsavel}</div>
@@ -513,7 +507,6 @@ def cadastrar():
     hora = agora.strftime('%H:%M')
     unidade = request.form['unidade']
     chrome = request.form['chromebook'].strip()
-    quem_pegou = request.form.get('quem_pegou', '').strip()
     lista = lista_por_unidade(unidade)
     ja_existe = any([chrome == f"{a} - {c}" or chrome == a or chrome == c for a,b,c in lista])
     if chrome and not ja_existe:
@@ -522,7 +515,7 @@ def cadastrar():
             lista.append((partes[0], "Novo", partes[1]))
         else:
             lista.append((chrome, "Novo", chrome))
-    registros.append({"id": proximo_id[0],"hora": hora,"timestamp": agora.isoformat(),"unidade": unidade,"nome": request.form['nome'],"turma": request.form['turma'],"quem_pegou": quem_pegou,"chromebook": chrome,"responsavel": responsavel,"status": request.form['status']})
+    registros.append({"id": proximo_id[0],"hora": hora,"timestamp": agora.isoformat(),"unidade": unidade,"nome": request.form['nome'],"turma": request.form['turma'],"chromebook": chrome,"responsavel": responsavel,"status": request.form['status']})
     proximo_id[0] += 1
     salvar_dados()
     return redirect(url_for('index'))
