@@ -63,7 +63,7 @@ def cor_status(status):
     return "background:gray; color:white;"
 
 def hora_brasil():
-    return datetime.now(timezone.utc) - timedelta(hours=3)
+    return (datetime.now(timezone.utc) - timedelta(hours=3)).replace(tzinfo=None)
 
 SERIAL_UNIDADE_1 = [
     ("01.12.0058","Acer","NXJHMAA0015242D7852P00"),
@@ -396,7 +396,7 @@ def index():
         estilo = cor_status(r['status'])
         responsavel = r.get('responsavel', '')
         hora = r.get('hora', '')
-        ts = r.get('timestamp', agora.isoformat())
+        ts = r.get('timestamp', agora.isoformat()).split('+')[0].replace('Z', '')
         html += f"""
         <div class="card">
           <div class="card-topo">
@@ -526,7 +526,7 @@ def devolver(id):
     for r in registros:
         if r['id'] == id:
             try:
-                inicio = datetime.fromisoformat(r.get('timestamp', agora.isoformat()))
+                inicio = datetime.fromisoformat(r.get('timestamp', agora.isoformat()).split('+')[0].replace('Z', ''))
                 seg = int((agora - inicio).total_seconds())
                 if seg < 0: seg = 0
                 r['tempo_final'] = formata_tempo(seg)
