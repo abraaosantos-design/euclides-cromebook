@@ -1,4 +1,4 @@
-from flask import Flask, request, redirect, url_for, render_template_string, send_file
+from flask import Flask, request, redirect, url_for, render_template_string, send_file, Response
 from datetime import datetime, timezone, timedelta
 import json, os, base64
 
@@ -21,10 +21,19 @@ def cor_status(status):
 
 @app.route('/foto')
 def foto():
-    for nome in ['foto.jpg', 'foto', 'foto.jpg.jpg', 'foto.jpeg', 'foto.png']:
+    candidatos = ['foto.jpg','foto.jpeg','foto.png','foto.webp','foto','logo.jpg','logo.png','euclides.jpg','euclides.png','static/foto.jpg','static/foto.png','static/logo.png']
+    for nome in candidatos:
         if os.path.exists(nome):
             return send_file(nome)
-    return "Foto nao encontrada", 404
+    try:
+        for nome in os.listdir('.'):
+            baixo = nome.lower()
+            if baixo.endswith(('.jpg','.jpeg','.png','.webp')) and ('foto' in baixo or 'logo' in baixo or 'euclides' in baixo):
+                return send_file(nome)
+    except:
+        pass
+    svg = """<svg xmlns='http://www.w3.org/2000/svg' width='1200' height='800'><rect width='1200' height='800' fill='#111'/><circle cx='600' cy='400' r='260' fill='#00aaff' opacity='0.25'/><text x='50%' y='46%' dominant-baseline='middle' text-anchor='middle' fill='white' font-family='Arial' font-size='90' font-weight='bold'>EUCLIDES</text><text x='50%' y='58%' dominant-baseline='middle' text-anchor='middle' fill='#00aaff' font-family='Arial' font-size='90' font-weight='bold'>PLAY</text></svg>"""
+    return Response(svg, mimetype='image/svg+xml')
 
 @app.route("/")
 def index():
@@ -36,17 +45,28 @@ def index():
     html = f"""
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <style>
-    body{{font-family:Arial; background:#f2f2f2; padding:20px}} .box{{background:white; max-width:1000px; margin:auto; padding:20px; border-radius:10px}}
-    input,select{{width:100%; padding:10px; margin:5px 0; box-sizing:border-box; border:1px solid #ccc; border-radius:6px}}
-    button{{padding:8px 14px; border:none; border-radius:6px; cursor:pointer}} table{{width:100%; border-collapse:collapse; margin-top:15px}}
-    th,td{{padding:8px; border-bottom:1px solid #ddd; text-align:center}} .badge{{padding:5px 12px; border-radius:20px; font-weight:bold; font-size:13px}}
-    .menu{{display:block;text-align:center;color:#fff;padding:12px;border-radius:8px;text-decoration:none;font-weight:bold;margin:10px 0}}
+    *{{box-sizing:border-box}}
+    body{{font-family:Arial; margin:0; min-height:100vh; background:url('/foto') center center / cover no-repeat fixed;}}
+    .fundo{{min-height:100vh; background:rgba(0,0,0,0.45); padding:18px;}}
+    .box{{background:rgba(255,255,255,0.92); max-width:1000px; margin:auto; padding:20px; border-radius:18px; box-shadow:0 10px 30px rgba(0,0,0,0.35);}}
+    h1{{text-align:center; margin:5px 0 15px 0; letter-spacing:1px;}}
+    .circulos{{display:flex; flex-wrap:wrap; justify-content:center; gap:18px; margin:20px 0 25px 0;}}
+    .circulo{{width:150px; height:150px; border-radius:50%; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; color:white; text-decoration:none; font-weight:bold; padding:14px; font-size:14px; line-height:1.25; box-shadow:0 8px 20px rgba(0,0,0,0.35); border:4px solid rgba(255,255,255,0.85);}}
+    .circulo span{{font-size:30px; margin-bottom:6px;}}
+    .estoque{{background:#5C2E12;}} .inventario{{background:#111;}} .unidade1{{background:#e11d48;}}
+    input,select{{width:100%; padding:10px; margin:5px 0; box-sizing:border-box; border:1px solid #ccc; border-radius:6px; background:white;}}
+    button{{padding:8px 14px; border:none; border-radius:6px; cursor:pointer}}
+    table{{width:100%; border-collapse:collapse; margin-top:15px; background:white;}}
+    th,td{{padding:8px; border-bottom:1px solid #ddd; text-align:center}}
+    .badge{{padding:5px 12px; border-radius:20px; font-weight:bold; font-size:13px}}
     </style>
-    <div class="box">
-    <div style="display:flex; align-items:center; justify-content:space-between;"><h3>EUCLIDES PLAY</h3><img src="/foto" style="width:130px; border-radius:10px;"></div>
-    <a class="menu" href="/estoque" style="background:#5C2E12">📦 BALANÇO DE ESTOQUE - TI</a>
-    <a class="menu" href="/inventario" style="background:#111">📋 VER INVENTÁRIO DE NOTEBOOKS</a>
-    <a class="menu" href="/unidade1" style="background:#e11d48">🔢 UNIDADE 1 - SERIAL DE TODOS OS CHROMES</a>
+    <div class="fundo"><div class="box">
+    <h1>EUCLIDES PLAY</h1>
+    <div class="circulos">
+      <a class="circulo estoque" href="/estoque"><span>📦</span>BALANÇO DE ESTOQUE - TI</a>
+      <a class="circulo inventario" href="/inventario"><span>📋</span>INVENTÁRIO DE NOTEBOOKS</a>
+      <a class="circulo unidade1" href="/unidade1"><span>🔢</span>UNIDADE 1 - SERIAIS</a>
+    </div>
     <form action="/cadastrar-registro" method="post">
         <select name="unidade" id="unidadeSelect" onchange="atualizarSerial()" required>
             <option value="">Selecione a Unidade</option><option>Colégio Unidade 1</option><option>Creche Vila da Penha Unidade 2</option><option>Vila da Penha Unidade 3</option><option>Cachambi Unidade 4</option><option>Creche Cachambi</option><option>Vila Isabel Unidade 5</option><option>Valqueire Unidade 6</option><option>Valqueire Unidade 7</option>
@@ -54,22 +74,37 @@ def index():
         <input name="nome" placeholder="Nome do aluno" required>
         <input name="turma" placeholder="Turma ex: 901" required>
         <label style="font-size:13px; font-weight:bold;">N do Chromebook / Serial:</label>
-        <select name="chromebook" id="chromebookSelect" required><option value="">👆 Primeiro selecione a Unidade</option></select>
+        <input name="chromebook" id="chromebookSelect" list="listaSeriais" placeholder="Primeiro selecione a Unidade" required>
+        <datalist id="listaSeriais"></datalist>
         <select name="status" id="selectStatus" onchange="pintarSelect()" style="background:red; color:white; font-weight:bold;">
             <option style="background:red; color:white;">Em uso</option><option style="background:green; color:white;">Devolvido</option><option style="background:yellow; color:black;">Manutenção</option>
         </select>
         <button style="background:#00aaff;color:white; width:100%; padding:12px; font-weight:bold;">Cadastrar</button>
     </form>
     <script>
-    var opcoesUnidade1 = `<option value="">👇 Clique aqui e escolha o Serial - Unidade 1</option>{opcoes_serial}`;
-    function atualizarSerial(){{ var u=document.getElementById('unidadeSelect').value; var s=document.getElementById('chromebookSelect'); if(u.includes('Unidade 1')){{s.innerHTML=opcoesUnidade1;}} else if(u==''){{s.innerHTML='<option value="">👆 Primeiro selecione a Unidade</option>';}} else {{s.innerHTML='<option value="">Nenhum serial cadastrado para esta unidade - Vazio</option>';}} }}
+    var opcoesUnidade1 = `{opcoes_serial}`;
+    function atualizarSerial(){{
+        var u = document.getElementById('unidadeSelect').value;
+        var lista = document.getElementById('listaSeriais');
+        var campo = document.getElementById('chromebookSelect');
+        if(u.includes('Unidade 1')){{
+            lista.innerHTML = opcoesUnidade1;
+            campo.placeholder = 'Digite ou escolha o serial - Unidade 1';
+        }} else if(u == ''){{
+            lista.innerHTML = '';
+            campo.placeholder = 'Primeiro selecione a Unidade';
+        }} else {{
+            lista.innerHTML = '';
+            campo.placeholder = 'Digite o serial desta unidade';
+        }}
+    }}
     function pintarSelect(){{ var s=document.getElementById('selectStatus'); if(s.value=='Em uso'){{s.style.background='red'; s.style.color='white';}} if(s.value=='Devolvido'){{s.style.background='green'; s.style.color='white';}} if(s.value=='Manutenção'){{s.style.background='yellow'; s.style.color='black';}} }}
     </script>
     <div style="overflow-x:auto"><table><tr><th>ID</th><th>Unidade</th><th>Aluno</th><th>Turma</th><th>Chromebook / Serial</th><th>Status</th><th>Acao</th></tr>
     """
     for r in registros:
         html += f"<tr><td>{r['id']}</td><td>{r['unidade']}</td><td>{r['nome']}</td><td>{r['turma']}</td><td>{r['chromebook']}</td><td><span class='badge' style='{cor_status(r['status'])}'>{r['status']}</span></td><td><form action='/excluir-registro/{r['id']}' method='post'><button style='background:red;color:white'>Excluir</button></form></td></tr>"
-    html += "</table></div></div>"
+    html += "</table></div></div></div>"
     return render_template_string(html)
 
 @app.route("/cadastrar-registro", methods=["POST"])
